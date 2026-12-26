@@ -19,18 +19,21 @@ jobs:
           - name: Linux x86_64
             runner: ubuntu-24.04
             asset: vinote-linux-x86_64
+            bundle: vinote-linux-x86_64.tar.gz
           - name: Linux aarch64
             runner: ubuntu-24.04-arm
             asset: vinote-linux-aarch64
+            bundle: vinote-linux-aarch64.tar.gz
           - name: macOS x86_64
             runner: macos-15-intel
-            asset: vinote-macos-x86_64
+            asset: vinote-macos-x86_64.zip
           - name: macOS arm64
             runner: macos-15
-            asset: vinote-macos-aarch64
+            asset: vinote-macos-aarch64.zip
           - name: Windows x86_64
             runner: windows-2022
             asset: vinote-windows-x86_64.exe
+            bundle: vinote-windows-x86_64.zip
 
     steps:
       - uses: actions/checkout@v4
@@ -87,13 +90,31 @@ jobs:
       - name: Build release executable
         if: runner.os != 'Windows'
         run: zig build -Doptimize=ReleaseFast -Dversion=${{ github.ref_name }}
-      - name: Stage release executable
+      - name: Stage Linux executable and bundle
+        if: runner.os == 'Linux'
         shell: bash
-        run: cp zig-out/bin/vinote${{ runner.os == 'Windows' && '.exe' || '' }} "${{ matrix.asset }}"
+        run: |
+          cp zig-out/bin/vinote "${{ matrix.asset }}"
+          tar -czf "${{ matrix.bundle }}" -C zig-out/bin vinote -C "$GITHUB_WORKSPACE" README.md
+      - name: Stage Windows executable and bundle
+        if: runner.os == 'Windows'
+        run: |
+          Copy-Item zig-out/bin/vinote.exe "${{ matrix.asset }}"
+          Compress-Archive -Path "${{ matrix.asset }}", README.md -DestinationPath "${{ matrix.bundle }}"
+      - name: Package macOS app bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash .github/scripts/package-macos-app.sh zig-out/bin/vinote "${GITHUB_REF_NAME#v}" "${{ matrix.asset }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
           path: ${{ matrix.asset }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os != 'macOS'
+        with:
+          name: ${{ matrix.bundle }}
+          path: ${{ matrix.bundle }}
           if-no-files-found: error
 
   publish:

@@ -53,13 +53,13 @@ pub fn stageLatest(
         return .{ .up_to_date = try gpa.dupe(u8, release.tag_name) };
     }
 
-    const binary_name = executableAssetName() orelse return error.UnsupportedPlatform;
-    const binary_asset = findAsset(release.assets, binary_name) orelse return error.ReleaseAssetMissing;
+    const asset_name = updateAssetName() orelse return error.UnsupportedPlatform;
+    const binary_asset = findAsset(release.assets, asset_name) orelse return error.ReleaseAssetMissing;
     const checksums_asset = findAsset(release.assets, checksum_asset_name) orelse return error.ChecksumAssetMissing;
 
     const checksums = try fetchBody(gpa, &client, checksums_asset.browser_download_url);
     defer gpa.free(checksums);
-    const checksum = checksumForAsset(checksums, binary_name) orelse return error.ChecksumMissing;
+    const checksum = checksumForAsset(checksums, asset_name) orelse return error.ChecksumMissing;
 
     const binary = try fetchBody(gpa, &client, binary_asset.browser_download_url);
     defer gpa.free(binary);
@@ -69,13 +69,21 @@ pub fn stageLatest(
     defer gpa.free(version_dir);
     try std.Io.Dir.cwd().createDirPath(io, version_dir);
 
-    const executable_path = try std.fs.path.join(gpa, &.{ version_dir, binary_name });
+    const executable_relative_path = stagedExecutableRelativePath() orelse return error.UnsupportedPlatform;
+    const executable_path = try std.fs.path.join(gpa, &.{ version_dir, executable_relative_path });
     defer gpa.free(executable_path);
-    try std.Io.Dir.cwd().writeFile(io, .{
-        .sub_path = executable_path,
-        .data = binary,
-        .flags = .{ .permissions = std.Io.File.Permissions.executable_file },
-    });
+    if (comptime builtin.os.tag == .macos) {
+        const archive_path = try std.fs.path.join(gpa, &.{ version_dir, asset_name });
+        defer gpa.free(archive_path);
+        try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = archive_path, .data = binary });
+        try extractMacApp(io, archive_path, version_dir);
+    } else {
+        try std.Io.Dir.cwd().writeFile(io, .{
+            .sub_path = executable_path,
+            .data = binary,
+            .flags = .{ .permissions = std.Io.File.Permissions.executable_file },
+        });
+    }
 
     const update_dir = try std.fs.path.join(gpa, &.{ data_dir, "updates" });
     defer gpa.free(update_dir);
@@ -122,8 +130,14 @@ pub fn launchStagedIfNewer(
     const version = std.mem.trim(u8, version_bytes, " \t\r\n");
     if (!isSafeVersion(version) or !isNewerVersion(version, current_version)) return false;
 
-    const binary_name = executableAssetName() orelse return false;
-    const executable_path = try std.fs.path.join(gpa, &.{ data_dir, "updates", version, binary_name });
+    if (updateAssetName() == null) return false;
+    const executable_relative_path = stagedExecutableRelativePath() orelse return false;
+    const executable_path = try std.fs.path.join(gpa, &.{
+        data_dir,
+        "updates",
+        version,
+        executable_relative_path,
+    });
     defer gpa.free(executable_path);
     var executable = std.Io.Dir.cwd().openFile(io, executable_path, .{}) catch |err| {
         std.log.err("staged update executable is unavailable: {}", .{err});
@@ -237,7 +251,7 @@ fn findAsset(assets: []const ReleaseAsset, name: []const u8) ?ReleaseAsset {
     return null;
 }
 
-fn executableAssetName() ?[]const u8 {
+fn updateAssetName() ?[]const u8 {
     return switch (builtin.os.tag) {
         .windows => if (builtin.cpu.arch == .x86_64) "vinote-windows-x86_64.exe" else null,
         .linux => switch (builtin.cpu.arch) {
@@ -246,12 +260,35 @@ fn executableAssetName() ?[]const u8 {
             else => null,
         },
         .macos => switch (builtin.cpu.arch) {
-            .x86_64 => "vinote-macos-x86_64",
-            .aarch64 => "vinote-macos-aarch64",
+            .x86_64 => "vinote-macos-x86_64.zip",
+            .aarch64 => "vinote-macos-aarch64.zip",
             else => null,
         },
         else => null,
     };
+}
+
+fn stagedExecutableRelativePath() ?[]const u8 {
+    return if (builtin.os.tag == .macos)
+        "Vinote.app/Contents/MacOS/vinote"
+    else if (builtin.os.tag == .windows)
+        "vinote-windows-x86_64.exe"
+    else if (builtin.os.tag == .linux and builtin.cpu.arch == .x86_64)
+        "vinote-linux-x86_64"
+    else if (builtin.os.tag == .linux and builtin.cpu.arch == .aarch64)
+        "vinote-linux-aarch64"
+    else
+        null;
+}
+
+fn extractMacApp(io: std.Io, archive_path: []const u8, destination: []const u8) !void {
+    const argv = [_][]const u8{ "/usr/bin/ditto", "-x", "-k", archive_path, destination };
+    var child = try std.process.spawn(io, .{ .argv = &argv });
+    const term = try child.wait(io);
+    if (!term.success()) {
+        std.log.err("macOS app archive extraction failed: {}", .{term});
+        return error.UpdateExtractionFailed;
+    }
 }
 
 fn isSafeVersion(version: []const u8) bool {

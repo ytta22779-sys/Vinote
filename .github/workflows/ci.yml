@@ -85,3 +85,7 @@ jobs:
       - name: Build
         if: runner.os != 'Windows'
         run: zig build -Dversion=0.1.0-ci
+      - name: Package macOS app and verify bundled SDL2
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash .github/scripts/package-macos-app.sh zig-out/bin/vinote 0.1.0-ci "$RUNNER_TEMP/Vinote.zip"

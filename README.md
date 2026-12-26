@@ -48,11 +48,16 @@ zig build run
 
 Untuk menyertakan versi rilis pada executable, gunakan
 `zig build -Dversion=1.2.3`. Workflow CI dan release berada di
-`.github/workflows/`; tag `v*` akan membangun aset platform dan checksum
-`SHA256SUMS` yang dipakai oleh updater. Pembaruan dapat diperiksa dengan
-`zig-out/bin/vinote --update` atau pintasan `Ctrl+U`; versi yang diunduh mulai
-digunakan saat aplikasi dibuka kembali. SHA-256 dari aset rilis digunakan untuk
-memeriksa integritas unduhan; checksum tersebut tidak ditandatangani terpisah.
+`.github/workflows/`. Push tag versi seperti `v1.2.3` untuk membuat GitHub
+Release dengan checksum `SHA256SUMS`, paket macOS `.app` (termasuk SDL2),
+arsip Linux/Windows, dan executable yang digunakan updater. Tidak ada aset
+unduhan atau pembaruan otomatis sebelum tag pertama diterbitkan.
+
+Pembaruan dapat diperiksa dengan `zig-out/bin/vinote --update` atau pintasan
+`Ctrl+U`; versi yang diunduh dan diverifikasi dengan SHA-256 akan dijalankan
+saat aplikasi dibuka kembali. Di macOS updater mengunduh paket `.app` lengkap
+dan mengekstraknya di direktori data pengguna. SHA-256 memeriksa integritas
+unduhan, tetapi manifest checksum tidak ditandatangani terpisah.
 
 Database default berada di `~/.local/share/vinote/vinote.db` di Linux/macOS dan
 `%LOCALAPPDATA%/Vinote/vinote.db` di Windows. Lokasinya dapat diubah dengan
