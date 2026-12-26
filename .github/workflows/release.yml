@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            runner: ubuntu-24.04
+            asset: vinote-linux-x86_64
+          - name: Linux aarch64
+            runner: ubuntu-24.04-arm
+            asset: vinote-linux-aarch64
+          - name: macOS x86_64
+            runner: macos-15-intel
+            asset: vinote-macos-x86_64
+          - name: macOS arm64
+            runner: macos-15
+            asset: vinote-macos-aarch64
+          - name: Windows x86_64
+            runner: windows-2022
+            asset: vinote-windows-x86_64.exe
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl-dev libsqlite3-dev
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install sdl2 sqlite3
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        run: vcpkg install sdl2 sqlite3 --triplet x64-windows-static
+      - name: Run tests
+        run: zig build test
+      - name: Build release executable
+        run: zig build -Doptimize=ReleaseFast -Dversion=${{ github.ref_name }}
+      - name: Stage release executable
+        shell: bash
+        run: cp zig-out/bin/vinote${{ runner.os == 'Windows' && '.exe' || '' }} "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  publish:
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA-256 manifest
+        working-directory: dist
+        run: sha256sum vinote-* > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/vinote-*
+            dist/SHA256SUMS
