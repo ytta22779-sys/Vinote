@@ -29,7 +29,7 @@ pub fn build(b: *std.Build) void {
     const sdl_include_path = switch (target.result.os.tag) {
         .windows => "C:/vcpkg/installed/x64-mingw-static/include/SDL2",
         .macos => if (target.result.cpu.arch == .x86_64)
-            "/usr/local/include/SDL2"
+            "/Library/Frameworks/SDL2.framework/Headers"
         else
             "/opt/homebrew/include/SDL2",
         else => "/usr/include/SDL2",
@@ -157,6 +157,8 @@ fn linkCpp(
     }
     if (target.os.tag == .windows) {
         mod.linkSystemLibrary("SDL2", .{ .preferred_link_mode = .static });
+    } else if (target.os.tag == .macos and target.cpu.arch == .x86_64) {
+        mod.linkFramework("SDL2", .{});
     } else {
         mod.linkSystemLibrary("SDL2", .{});
     }

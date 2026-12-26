@@ -40,9 +40,26 @@ jobs:
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl-dev libsqlite3-dev
-      - name: Install macOS dependencies
-        if: runner.os == 'macOS'
-        run: brew install sdl2 sqlite3
+      - name: Install Intel macOS SDL2 framework
+        if: matrix.name == 'macOS x86_64'
+        shell: bash
+        run: |
+          dmg="$RUNNER_TEMP/SDL2-2.32.10.dmg"
+          mount="$RUNNER_TEMP/sdl2-mount"
+          curl --fail --location --silent --show-error \
+            --output "$dmg" \
+            https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.dmg
+          echo "4a7ac31640d70214e848f994be8a12849c0f97918a7e6c2e27a40036166d1a7f  $dmg" | shasum -a 256 -c
+          mkdir -p "$mount"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          framework="$(find "$mount" -type d -name SDL2.framework -print -quit)"
+          test -n "$framework"
+          lipo -verify_arch x86_64 "$framework/SDL2"
+          sudo ditto "$framework" /Library/Frameworks/SDL2.framework
+          hdiutil detach "$mount"
+      - name: Install Apple Silicon macOS dependencies
+        if: matrix.name == 'macOS arm64'
+        run: brew install sdl2
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
       - uses: msys2/setup-msys2@v2

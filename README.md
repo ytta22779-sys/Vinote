@@ -28,10 +28,12 @@ Di Debian/Ubuntu, dependensi sistem dapat dipasang dengan:
 sudo apt install libsdl2-dev libgl-dev libsqlite3-dev
 ```
 
-Di macOS, pasang dependensi menggunakan Homebrew:
+Di macOS Intel, pasang SDL2 2.32.10 dari DMG resmi ke
+`/Library/Frameworks/SDL2.framework`. Di Apple Silicon, gunakan Homebrew;
+SQLite3 disediakan oleh SDK macOS:
 
 ```sh
-brew install sdl2 sqlite3
+brew install sdl2
 ```
 
 Di Windows, instal SDL2 dan SQLite melalui vcpkg dengan triplet
