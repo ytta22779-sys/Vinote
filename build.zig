@@ -115,7 +115,7 @@ pub fn build(b: *std.Build) void {
             .imports = &imports,
         }),
     });
-    linkCpp(exe.root_module, target);
+    linkCpp(exe.root_module, target, sdl_include_path);
     b.installArtifact(exe);
 
     const run_cmd = b.addRunArtifact(exe);
@@ -134,17 +134,22 @@ pub fn build(b: *std.Build) void {
             .imports = &imports,
         }),
     });
-    linkCpp(tests.root_module, target);
+    linkCpp(tests.root_module, target, sdl_include_path);
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_tests.step);
 }
 
 /// Compiles Dear ImGui (C++) with Zig's clang driver and links the C libraries.
-fn linkCpp(mod: *std.Build.Module, resolved_target: std.Build.ResolvedTarget) void {
+fn linkCpp(
+    mod: *std.Build.Module,
+    resolved_target: std.Build.ResolvedTarget,
+    sdl_include_path: []const u8,
+) void {
     mod.addIncludePath(mod.owner.path("vendor/cimgui"));
     mod.addIncludePath(mod.owner.path("vendor/cimgui/imgui"));
     mod.addIncludePath(mod.owner.path("vendor/cimgui/imgui/backends"));
+    mod.addIncludePath(.{ .cwd_relative = sdl_include_path });
     const target = resolved_target.result;
     mod.addCSourceFiles(.{ .files = &cpp_sources, .flags = &c_flags });
     if (target.os.tag == .windows) {
