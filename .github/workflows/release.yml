@@ -42,12 +42,30 @@ jobs:
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: brew install sdl2 sqlite3
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
-        run: vcpkg install sdl2 sqlite3 --triplet x64-windows-static
+        run: vcpkg install sdl2 sqlite3 --triplet x64-mingw-static
       - name: Run tests
+        if: runner.os == 'Windows'
+        run: zig build test -Dtarget=x86_64-windows-gnu
+        env:
+          PKG_CONFIG_PATH: C:\vcpkg\installed\x64-mingw-static\lib\pkgconfig
+      - name: Run tests
+        if: runner.os != 'Windows'
         run: zig build test
       - name: Build release executable
+        if: runner.os == 'Windows'
+        run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseFast -Dversion=${{ github.ref_name }}
+        env:
+          PKG_CONFIG_PATH: C:\vcpkg\installed\x64-mingw-static\lib\pkgconfig
+      - name: Build release executable
+        if: runner.os != 'Windows'
         run: zig build -Doptimize=ReleaseFast -Dversion=${{ github.ref_name }}
       - name: Stage release executable
         shell: bash

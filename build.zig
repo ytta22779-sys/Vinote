@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.option(std.builtin.Optimize, "optimize", "Prioritize performance, safety, or binary size (default: ReleaseSafe)") orelse .safe;
     const version = b.option([]const u8, "version", "Application version included in the executable") orelse "0.1.0-dev";
     const sdl_include_path = switch (target.result.os.tag) {
-        .windows => "C:/vcpkg/installed/x64-windows-static/include/SDL2",
+        .windows => "C:/vcpkg/installed/x64-mingw-static/include/SDL2",
         .macos => if (target.result.cpu.arch == .x86_64)
             "/usr/local/include/SDL2"
         else
@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
     });
     sdl_bind.addSystemIncludePath(.{ .cwd_relative = sdl_include_path });
     if (target.result.os.tag == .windows) {
-        sdl_bind.addSystemIncludePath(.{ .cwd_relative = "C:/vcpkg/installed/x64-windows-static/include" });
+        sdl_bind.addSystemIncludePath(.{ .cwd_relative = "C:/vcpkg/installed/x64-mingw-static/include" });
     }
 
     const sys_bind = b.addTranslateC(.{
@@ -153,10 +153,10 @@ fn linkCpp(
     const target = resolved_target.result;
     mod.addCSourceFiles(.{ .files = &cpp_sources, .flags = &c_flags });
     if (target.os.tag == .windows) {
-        mod.addLibraryPath(.{ .cwd_relative = "C:/vcpkg/installed/x64-windows-static/lib" });
+        mod.addLibraryPath(.{ .cwd_relative = "C:/vcpkg/installed/x64-mingw-static/lib" });
     }
     if (target.os.tag == .windows) {
-        mod.linkSystemLibrary("SDL2-static", .{ .preferred_link_mode = .static });
+        mod.linkSystemLibrary("SDL2", .{ .preferred_link_mode = .static });
     } else {
         mod.linkSystemLibrary("SDL2", .{});
     }
