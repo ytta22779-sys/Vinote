@@ -150,11 +150,17 @@ fn linkCpp(mod: *std.Build.Module, resolved_target: std.Build.ResolvedTarget) vo
     if (target.os.tag == .windows) {
         mod.addLibraryPath(.{ .cwd_relative = "C:/vcpkg/installed/x64-windows-static/lib" });
     }
-    mod.linkSystemLibrary("SDL2", .{});
+    if (target.os.tag == .windows) {
+        mod.linkSystemLibrary("SDL2-static", .{ .preferred_link_mode = .static });
+    } else {
+        mod.linkSystemLibrary("SDL2", .{});
+    }
     switch (target.os.tag) {
         .windows => mod.linkSystemLibrary("opengl32", .{}),
         .macos => mod.linkFramework("OpenGL", .{}),
         else => mod.linkSystemLibrary("GL", .{}),
     }
-    mod.linkSystemLibrary("sqlite3", .{});
+    mod.linkSystemLibrary("sqlite3", .{
+        .preferred_link_mode = if (target.os.tag == .windows) .static else .dynamic,
+    });
 }
