@@ -50,7 +50,7 @@ jobs:
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
           framework="$(find "$mount" -type d -name SDL2.framework -print -quit)"
           test -n "$framework"
-          lipo -verify_arch x86_64 "$framework/SDL2"
+          lipo "$framework/SDL2" -verify_arch x86_64
           sudo ditto "$framework" /Library/Frameworks/SDL2.framework
           hdiutil detach "$mount"
       - name: Install Apple Silicon macOS dependencies
