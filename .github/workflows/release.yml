@@ -61,7 +61,7 @@ jobs:
         run: zig build test
       - name: Build release executable
         if: runner.os == 'Windows'
-        run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseFast -Dversion=${{ github.ref_name }}
+        run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseFast '-Dversion=${{ github.ref_name }}'
         env:
           PKG_CONFIG_PATH: C:\vcpkg\installed\x64-mingw-static\lib\pkgconfig
       - name: Build release executable

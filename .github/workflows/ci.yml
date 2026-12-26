@@ -59,7 +59,7 @@ jobs:
         run: zig build test
       - name: Build
         if: runner.os == 'Windows'
-        run: zig build -Dtarget=x86_64-windows-gnu -Dversion=0.1.0-ci
+        run: zig build -Dtarget=x86_64-windows-gnu '-Dversion=0.1.0-ci'
         env:
           PKG_CONFIG_PATH: C:\vcpkg\installed\x64-mingw-static\lib\pkgconfig
       - name: Build
