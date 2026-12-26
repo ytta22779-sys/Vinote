@@ -55,6 +55,9 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     sdl_bind.addSystemIncludePath(.{ .cwd_relative = sdl_include_path });
+    if (target.result.os.tag == .macos and target.result.cpu.arch == .x86_64) {
+        sdl_bind.addSystemFrameworkPath(.{ .cwd_relative = "/Library/Frameworks" });
+    }
     if (target.result.os.tag == .windows) {
         sdl_bind.addSystemIncludePath(.{ .cwd_relative = "C:/vcpkg/installed/x64-mingw-static/include" });
     }
@@ -151,6 +154,9 @@ fn linkCpp(
     mod.addIncludePath(mod.owner.path("vendor/cimgui/imgui/backends"));
     mod.addIncludePath(.{ .cwd_relative = sdl_include_path });
     const target = resolved_target.result;
+    if (target.os.tag == .macos and target.cpu.arch == .x86_64) {
+        mod.addSystemFrameworkPath(.{ .cwd_relative = "/Library/Frameworks" });
+    }
     mod.addCSourceFiles(.{ .files = &cpp_sources, .flags = &c_flags });
     if (target.os.tag == .windows) {
         mod.addLibraryPath(.{ .cwd_relative = "C:/vcpkg/installed/x64-mingw-static/lib" });
