@@ -76,13 +76,9 @@ pub fn build(b: *std.Build) void {
     // so its fields/params come out as `[*c]ImGuiContext`, which Zig rejects
     // for opaque types. Rewrite those few occurrences to `?*ImGuiContext`
     // before compiling the generated bindings.
-    const patch_imgui = if (@import("builtin").os.tag == .windows)
-        b.addSystemCommand(&.{
-            "powershell",
-            "-NoProfile",
-            "-Command",
-            "$text = [IO.File]::ReadAllText($args[0]); $text = $text -replace '\\[\\*c\\]ImGuiContext', '?*ImGuiContext'; [IO.File]::WriteAllText($args[1], $text)",
-        })
+    const is_windows_host = @import("builtin").os.tag == .windows;
+    const patch_imgui = if (is_windows_host)
+        b.addSystemCommand(&.{ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File" })
     else
         b.addSystemCommand(&.{
             "sh",
@@ -90,6 +86,7 @@ pub fn build(b: *std.Build) void {
             "sed -E 's/\\[\\*c\\]ImGuiContext/?*ImGuiContext/g' \"$1\" > \"$2\"",
             "vinote-patch-bindings",
         });
+    if (is_windows_host) patch_imgui.addFileArg(b.path(".github/scripts/patch-imgui-bindings.ps1"));
     patch_imgui.addFileArg(imgui_bind.getOutput());
     const imgui_zig = patch_imgui.addOutputFileArg("c.zig");
     const imgui_module = b.createModule(.{
